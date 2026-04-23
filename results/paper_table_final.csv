@@ -1,0 +1,8 @@
+Method,Fitness Score,Std,Improvement,p-value,Cohen's d
+PSO-ACO-ABC Hybrid,720.39,555.96,+4.26%,<0.001,0.06
+ACO Alone,699.4,547.85,+1.23%,0.093,0.02
+Gradient Boosting,694.66,546.73,+0.54%,0.418,0.01
+Random Forest,692.4,542.47,+0.21%,0.733,0.0
+PSO Alone,691.42,532.72,+0.07%,0.912,0.0
+Ridge Regression,690.92,536.54,+0.00%,<0.001,0.0
+XGBoost,679.04,523.93,-1.72%,0.010,-0.02

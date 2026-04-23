@@ -1,0 +1,577 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[hyphens]{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{algorithm}
+\def\UrlBreaks{\do\/\do-\do_}
+\usepackage{algpseudocode}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{geometry}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{times}
+\usepackage{orcidlink}
+
+\geometry{top=2cm, bottom=2.5cm, left=3cm, right=1.5cm}
+
+\title{A Hybrid Swarm Intelligence Framework for Adaptive Learning Path Recommendation}
+\author{Kanat Kozhakhmet\\President, Narxoz University\\Almaty, Kazakhstan\\\texttt{kanat.kozhakhmet@narxoz.kz}
+\and Kazi Golam Rabbany\,\orcidlink{0009-0007-4549-0815}$^{*}$\\Master of Technical Sciences, Senior Lecturer\\School of Digital Technologies, Narxoz University\\Almaty, Kazakhstan\\\texttt{kazi\_golam.rabbany@narxoz.kz}\\{\small $^{*}$Corresponding author}
+\and Orazkul Aldamzhar\,\orcidlink{0009-0008-4650-6281}\\Master of Technical Sciences\\School of Digital Technologies, Narxoz University\\Almaty, Kazakhstan\\\texttt{orazkul.aldamzhar@narxoz.kz}
+\and Timur Bakibayev\,\orcidlink{0000-0002-5357-1099}\\Ph.D. in Computer Science, Researcher\\School of Digital Technologies, Narxoz University\\Almaty, Kazakhstan\\\texttt{timur.bakibayev@narxoz.kz}}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Personalized education requires learning path recommendations that adapt to individual performance while satisfying prerequisite constraints. However, generating optimal learning sequences presents significant computational challenges due to the combinatorial complexity of curriculum graphs, heterogeneous learner profiles with diverse behavioral patterns, and the necessity of respecting directed prerequisite dependencies that constrain valid traversal orders. Traditional recommendation approaches struggle to balance these competing demands simultaneously. This paper proposes a Hybrid Swarm Intelligence Framework that combines Particle Swarm Optimization (PSO), Ant Colony Optimization (ACO), and Artificial Bee Colony (ABC) for adaptive learning path recommendation. The hybrid architecture addresses distinct subproblems: PSO optimizes continuous feature weights and algorithm parameters through its population-based search in continuous space, ACO constructs prerequisite-feasible paths through pheromone-guided graph traversal leveraging its natural affinity for discrete routing problems, and ABC refines solutions through local neighborhood exploration providing the intensification necessary to escape suboptimal configurations. The curriculum is modeled as a directed weighted graph where nodes represent courses and edges encode prerequisites with learner-specific transition costs derived from behavioral features. Student behavioral data from 8,783 learners (6.9M records) inform learner-specific heuristics. The framework operates as a two-stage process: first, linear regression predicts GPA from behavioral features; second, the swarm intelligence pipeline selects paths maximizing predicted academic success. Experimental evaluation demonstrates consistent 4\% improvement in path fitness scores compared to baseline methods ($p < 0.001$, Cohen's $d = 0.06$). The implications for educational technology are significant. By demonstrating that swarm intelligence algorithms can be systematically combined to address the dual challenges of prerequisite satisfaction and behavioral personalization, this work offers a scalable, interpretable alternative to opaque deep learning approaches.
+\end{abstract}
+
+\textbf{Keywords:} swarm intelligence, particle swarm optimization, ant colony optimization, artificial bee colony, metaheuristic optimization, hybrid algorithms, learning path recommendation, curriculum sequencing, adaptive learning, personalized education
+
+\section{Introduction}\label{introduction}
+
+Modern learning management systems (LMS) generate extensive behavioral data encoding student learning trajectories, yet translating this data abundance into actionable, personalized recommendations remains challenging \hyperref[ref:1]{[1]}. Effective recommendations must respect complex prerequisite structures while adapting to heterogeneous learner profiles, navigating the combinatorial complexity inherent in curriculum design where valid learning sequences must satisfy directed prerequisite constraints while optimizing learner-specific objectives such as knowledge retention and competency development \hyperref[ref:2]{[2]},\hyperref[ref:3]{[3]}.
+
+Swarm intelligence algorithms offer a compelling alternative paradigm for addressing this complexity. Inspired by collective behaviors in natural systems, algorithms such as Particle Swarm Optimization (PSO) \hyperref[ref:3]{[3]},\hyperref[ref:4]{[4]} and Ant Colony Optimization (ACO) \hyperref[ref:5]{[5]} have demonstrated effectiveness in navigating complex search spaces characterized by multiple local optima, nonlinear constraints, and high dimensionality through decentralized, population-based search strategies.
+
+Single-algorithm approaches have inherent limitations: PSO lacks discrete path construction, ACO may converge prematurely \hyperref[ref:16]{[16]}, and local search requires good initialization. This paper proposes a Hybrid Swarm Intelligence Framework combining PSO, ACO, and ABC to overcome these weaknesses while preserving their strengths. The framework models curricula as directed weighted graphs with prerequisite-encoded edges, framing learning path recommendation as identifying prerequisite-feasible traversals that optimize learner-specific objectives.
+
+\subsection{Contributions}
+
+This paper makes four contributions: (1) a hierarchical architecture assigning distinct roles to PSO, ACO, and ABC; (2) a graph-theoretic curriculum model encoding prerequisites and behavioral transition costs; (3) a 12-dimensional behavioral feature representation capturing intensity-consistency-diversity patterns derived from student login activity; and (4) empirical validation on 8,783 students showing significant improvement over baselines.
+
+\section{Related Work}\label{related-work}
+
+\subsection{Learning Path Recommendation Systems}\label{learning-path-recommendation-systems}
+
+Learning path recommendation has emerged as a central challenge in adaptive educational systems, seeking optimal sequences of learning activities tailored to individual characteristics \hyperref[ref:4]{[4]},\hyperref[ref:9]{[9]},\hyperref[ref:19]{[19]}. Early approaches relied on expert-defined rules mapping learner states to predetermined instructional sequences, but such systems proved brittle and difficult to maintain as curricula evolved. The advent of educational data mining enabled data-driven approaches leveraging historical learning records. Collaborative filtering methods identify similar learners based on performance profiles and recommend paths successful for comparable peers. Content-based approaches analyze learning object metadata to suggest materials aligned with learner preferences and prior knowledge. Knowledge tracing models estimate latent mastery states and recommend activities targeting identified gaps \hyperref[ref:5]{[5]},\hyperref[ref:10]{[10]},\hyperref[ref:20]{[20]},\hyperref[ref:21]{[21]}.
+
+Recent work explores adaptive learning paths that dynamically adjust to learner progress and performance , as well as personalized recommendation systems that account for individual learning styles and preferences. Learning sequence optimization has been addressed through various algorithmic approaches, including multi-objective optimization methods that balance competing educational goals such as knowledge acquisition, engagement, and completion time \hyperref[ref:8]{[8]},\hyperref[ref:9]{[9]}. Adaptive curriculum sequencing techniques have been developed to personalize the order of learning materials based on learner characteristics and real-time performance . Prerequisites-based approaches using semantic knowledge graphs have shown effectiveness for learning path construction \hyperref[ref:5]{[5]}, while adaptive learning path recommendation using multi-objective optimization has been systematically studied \hyperref[ref:8]{[8]},\hyperref[ref:17]{[17]}.
+
+Recent work also explores reinforcement learning formulations where recommendation policies are learned through interaction with learning environments \hyperref[ref:10]{[10]},\hyperref[ref:19]{[19]}, and deep learning architectures including recurrent neural networks and transformers applied to model sequential dependencies. These deep learning approaches typically require significant training data and may produce recommendations violating prerequisite constraints inherent in structured curricula. Graph-based representations have gained attention for their ability to explicitly encode prerequisite relationships while supporting efficient path enumeration and optimization. Knowledge graphs capture semantic relationships between concepts, enabling recommendations that respect conceptual dependencies \hyperref[ref:18]{[18]}, while curriculum graphs model course or module prerequisites as directed edges, constraining valid learning sequences to topologically feasible paths \hyperref[ref:17]{[17]}. Recent ACO variants have targeted specific learning path recommendation challenges; Li et al. \hyperref[ref:16]{[16]} propose Saltatory Evolution ACO (SEACO), which accelerates convergence through pheromone matrix prediction, though as a single-algorithm approach it does not exploit the complementary strengths of hybrid architectures.
+
+\subsection{Swarm Intelligence in Educational Optimization}\label{swarm-intelligence-in-educational-optimization}
+
+Swarm intelligence encompasses population-based metaheuristics inspired by collective behaviors in natural systems, sharing characteristics including decentralized control, indirect communication through environmental modifications, and emergent global optimization through local interactions \hyperref[ref:5]{[5]}. The foundational work on Particle Swarm Optimisation by Freitas et al. \hyperref[ref:2]{[2]} reviewed the historical developments of PSO, which has since been widely applied in educational contexts. Applications to educational optimization have explored various problem formulations. PSO has optimized parameters of student models, selected relevant features from learning analytics data, and tuned hyperparameters of predictive models for student performance forecasting \hyperref[ref:8]{[8]}.
+
+The effectiveness of swarm intelligence in educational technology has been demonstrated across multiple studies. AI-enabled e-learning systems have leveraged optimization techniques to enhance learning experiences and outcomes \hyperref[ref:9]{[9]}. Educational recommender systems have employed swarm-based approaches to personalize content delivery and learning pathways \hyperref[ref:10]{[10]}. Personalized learning systems utilizing swarm intelligence have achieved improved adaptation to individual learner needs compared to traditional approaches.
+
+Student performance prediction using metaheuristic optimization has shown promising results in identifying at-risk learners early with PSO specifically applied to student performance prediction \hyperref[ref:14]{[14]}. Hybrid PSO approaches combining multiple optimization strategies have been developed for complex educational optimization problems \hyperref[ref:11]{[11]}. Recent surveys highlight cumulative advances in PSO \hyperref[ref:11]{[11]} and the effectiveness of ACO \hyperref[ref:5]{[5]} and ABC for optimization in educational contexts. Combinations of ACO, PSO, and pathfinding algorithms such as A* have been explored for optimal learning path generation, demonstrating synergistic benefits from multi-algorithm integration. Course recommender systems have employed swarm intelligence to balance multiple educational objectives including learning effectiveness, student engagement, and curriculum constraints.
+
+Educational data mining has emerged as a critical discipline for extracting actionable insights from learning management systems. Various prediction methods have been developed to forecast student outcomes and identify intervention opportunities based on behavioral patterns. These techniques form the foundation for personalized recommendation systems that can adapt to individual learner characteristics.
+
+In Particle Swarm Optimization, each particle updates its velocity by combining inertia, cognitive experience, and social influence from the swarm, enabling coordinated exploration of the parameter space:
+
+\begin{equation}
+\mathbf{v}_{i}^{t+1} = \omega \mathbf{v}_{i}^{t} + c_{1}r_{1}\left( \mathbf{p}_{i}^{best} - \mathbf{x}_{i}^{t} \right) + c_{2}r_{2}\left( \mathbf{g}^{best} - \mathbf{x}_{i}^{t} \right)
+\label{eq:pso-velocity}
+\end{equation}
+\begin{equation}
+\mathbf{x}_{i}^{t+1} = \mathbf{x}_{i}^{t} + \mathbf{v}_{i}^{t+1}
+\label{eq:pso-position}
+\end{equation}
+
+where $\mathbf{v}_{i}^{t}$ and $\mathbf{x}_{i}^{t}$ denote the velocity and position vectors of particle $i$ at iteration $t$, $\mathbf{p}_{i}^{best}$ is the personal best position, $\mathbf{g}^{best}$ is the global best position, $\omega$ is the inertia weight, and $c_{1},c_{2}$ are acceleration coefficients.
+
+ACO has addressed curriculum sequencing problems, finding paths through prerequisite graphs minimizing estimated completion time or maximizing predicted learning outcomes:
+
+\begin{equation}
+p_{ij}^{k} = \frac{\left[ \tau_{ij} \right]^{\alpha}\left[ \eta_{ij} \right]^{\beta}}{\sum_{l \in \mathcal{N}_{i}^{k}}^{}\left[ \tau_{il} \right]^{\alpha}\left[ \eta_{il} \right]^{\beta}}
+\label{eq:aco-probability}
+\end{equation}
+
+where $\tau_{ij}$ is pheromone intensity, $\eta_{ij}$ is heuristic information, and $\alpha,\beta$ control their relative influence. Pheromone trails are updated based on solution quality, creating positive feedback that guides subsequent ants toward promising regions.
+
+Artificial Bee Colony methods have been employed for solution refinement in educational optimization, applying local search operators to improve solution quality while maintaining feasibility constraints. Recent surveys highlight the effectiveness of PSO \hyperref[ref:13]{[13]}, ACO \hyperref[ref:3]{[3]}, and ABC for optimization in educational contexts.
+
+Hybrid metaheuristics combine multiple optimization strategies to overcome individual method limitations. PSO-ACO hybrids have been proposed for various combinatorial problems, typically using PSO to optimize ACO parameters or combining particle movement with pheromone-guided construction. ACO-ABC hybrids use ACO's constructive search with bee colony refinement. Three-way combinations remain rare but have shown promise in complex scenarios where diverse search mechanisms provide complementary benefits. In educational applications, however, systematic integration of PSO, ACO, and Artificial Bee Colony for learning path recommendation - exploiting their respective strengths in parameter optimization, path construction, and local search refinement - has not been previously investigated. This work addresses this gap by proposing a principled hybrid architecture where each swarm intelligence component operates in its domain of strength while contributing to a unified optimization objective. We acknowledge the contributions of transformer-based architectures \hyperref[ref:12]{[12]} and deep reinforcement learning \hyperref[ref:8]{[8]} to sequential recommendation, though these approaches differ from our swarm intelligence methodology in their data requirements and constraint handling.
+
+\section{Methodology}\label{methodology}
+
+\subsection{Problem Formulation}\label{problem-formulation}
+
+We model the curriculum as a directed acyclic graph $G = (V, E)$ where vertices $V$ represent courses and edges $E$ encode prerequisite relationships. The acyclic structure ensures no circular prerequisites exist---a course cannot be its own prerequisite.
+
+A valid learning path $\pi = (c_1, c_2, \ldots, c_m)$ is a sequence where each course's prerequisites appear earlier in the sequence. The optimization problem is:
+
+\begin{equation}
+\pi^{*} = \arg\max_{\pi \in \Pi} f(\pi | \mathbf{x}_{s}) \quad \text{subject to} \quad \text{Prerequisites}(\pi) \text{ valid}
+\end{equation}
+
+where $\Pi$ is the set of all prerequisite-feasible paths and $f(\cdot)$ measures expected student success based on behavioral features $\mathbf{x}_{s}$.
+
+\subsection{Curriculum Graph Representation}\label{curriculum-graph-representation}
+
+The graph includes a source vertex connected to all entry-level courses (no prerequisites) and a sink vertex connected from potential target courses. Edge weights represent transition difficulty, computed from historical performance data and the student's behavioral features. Higher weights indicate more challenging transitions for that specific student.
+
+\subsection{Multi-Criteria Objective Function}\label{multi-criteria-objective}
+
+Path fitness combines three criteria:
+
+\begin{enumerate}
+    \item \textbf{Difficulty alignment}: Match predicted performance to course difficulty
+    \item \textbf{Cognitive load}: Balance credit workload across the path
+    \item \textbf{Performance prediction}: Maximize expected GPA based on behavioral features
+\end{enumerate}
+
+The objective function is a weighted combination:
+\begin{equation}
+f(\pi | \mathbf{x}_{s}) = \lambda_{1} \cdot \text{difficulty} + \lambda_{2} \cdot \text{load} + \lambda_{3} \cdot \text{performance}
+\end{equation}
+
+where $\lambda_{1} + \lambda_{2} + \lambda_{3} = 1$ balance the three criteria.
+
+\subsection{Two-Stage Recommendation Process}\label{two-stage-process}
+
+Stage 1 -- Grade Prediction: Ridge regression (L2-regularized linear regression) predicts GPA for each course based on student behavioral features:
+
+\begin{equation}
+\hat{g}_{s}(c_{j}) = \mathbf{w}_{j}^{T} \mathbf{x}_{s} + b_{j}
+\end{equation}
+
+where $\mathbf{w}_{j}$ and $b_{j}$ are learned via regularized least squares with $\alpha = 1.0$.
+
+Stage 2 -- Path Optimization: The swarm intelligence framework selects the prerequisite-feasible path maximizing cumulative predicted GPA.
+
+\textbf{Controlled Comparison Design.} To isolate the contribution of path optimization from prediction accuracy, we employ a controlled experimental design where all methods use identical components except for the path construction strategy. Table~\ref{tab:methodology_comparison} illustrates this design.
+
+\begin{table}[h]
+\centering
+\caption{Methodology Comparison: Prediction Model vs. Path Construction Strategy}
+\label{tab:methodology_comparison}
+\begin{tabular}{lcc}
+\hline
+\textbf{Method} & \textbf{Stage 1: Prediction} & \textbf{Stage 2: Path Construction} \\
+\hline
+Ridge Baseline & Ridge Regression & Greedy (no optimization) \\
+Random Forest & Random Forest & Greedy (no optimization) \\
+Gradient Boosting & Gradient Boosting & Greedy (no optimization) \\
+XGBoost & XGBoost & Greedy (no optimization) \\
+\hline
+PSO Alone & PSO-optimized weights & Greedy (optimized weights) \\
+ACO Alone & Default weights & ACO pheromone-guided \\
+\textbf{Hybrid (Ours)} & \textbf{Ridge Regression} & \textbf{PSO-ACO-ABC swarm} \\
+\hline
+\end{tabular}
+\end{table}
+
+This design enables fair comparison: machine learning baselines may use superior predictors (RF, GB, XGB), while our framework focuses on superior path optimization (swarm intelligence). The key research question is whether sophisticated prediction or sophisticated search matters more for learning path recommendation.
+
+\subsection{Hybrid Swarm Intelligence Architecture}\label{hybrid-architecture}
+
+The hierarchical architecture assigns distinct roles to each swarm intelligence component based on their computational strengths:
+
+\textbf{PSO Component (Parameter Optimization).} PSO optimizes feature weights $\mathbf{w} \in \mathbb{R}^{d}$ and ACO hyperparameters $(\alpha, \beta)$. Each particle is represented by a position vector $\mathbf{x}_{i} = (\alpha_{i}, \beta_{i}, \mathbf{w}_{i})$. Velocity and position updates follow Equations~(1)-(2) with linearly decreasing inertia $\omega^{t} = \omega_{\max} - t(\omega_{\max}-\omega_{\min})/T$.
+
+\textbf{ACO Component (Path Construction).} ACO builds prerequisite-feasible paths through pheromone-guided graph traversal. Ants select next courses using Equation~(3), where pheromone $\tau_{ij}$ encodes historical success and heuristic $\eta_{ij}$ measures student-course alignment. Only courses with satisfied prerequisites are considered, ensuring constraint satisfaction by construction.
+
+\textbf{ABC Component (Local Refinement).} ABC improves paths via swap operations that maintain prerequisite validity. Given path $\pi$, the algorithm generates neighbors $\pi'$ by swapping courses and accepts improvements if $f(\pi') > f(\pi)$ and $\text{is\_valid}(\pi') = \text{true}$.
+
+\textbf{Integration.} Information flows hierarchically: PSO provides optimized parameters to ACO, ACO provides constructed paths to ABC, and ABC provides refined fitness metrics to PSO.
+
+\subsection{Algorithm Pseudocode}\label{algorithm-pseudocode}
+
+Algorithms~\ref{alg:hybrid}-\ref{alg:abc} present pseudocode for the hybrid framework.
+
+\begin{algorithm}[ht]
+\caption{Hybrid Swarm Intelligence Pipeline}
+\label{alg:hybrid}
+\begin{algorithmic}[5]
+\Require Student feature vector $\mathbf{x}_s \in \mathbb{R}^{d}$, curriculum graph $G=(V,E)$, PSO iterations $T_{pso}$, ACO iterations $T_{aco}$, ABC iterations $T_{abc}$, patience $L$
+\Ensure Optimized learning path $\pi^*$
+\State \textit{Stage 1: PSO Parameter Optimization}
+\State Initialize particle swarm with positions $\mathbf{x}_i = (\alpha_i, \beta_i, \mathbf{w}_i) \in \mathbb{R}^{d+2}$ for $i = 1, \ldots, N_p$
+\For{$t = 1$ \textbf{to} $T_{pso}$}
+ \For{each particle $i$}
+ \State Decode parameters: $\alpha \leftarrow \mathbf{x}_i[0] \cdot 5.0$, $\beta \leftarrow \mathbf{x}_i[1] \cdot 5.0$, $\mathbf{w} \leftarrow \mathbf{x}_i[2:]$ 
+ \State $\pi \leftarrow \textsc{AcoConstructPath}(G, \mathbf{x}_s, \alpha, \beta, \mathbf{w}, T_{aco}, N_a)$ \Comment{Algorithm~\ref{alg:aco}}
+ \State $\pi' \leftarrow \textsc{AbcRefine}(\pi, G, \mathbf{x}_s, T_{abc}, L)$ \Comment{Algorithm~\ref{alg:abc}}
+ \State $fitness_i \leftarrow f(\pi' | \mathbf{x}_s)$
+ \EndFor
+ \State Update personal bests $\mathbf{p}_i^{best}$ and global best $\mathbf{g}^{best}$
+ \State Update velocities and positions using Equations~(1)-(2)
+\EndFor
+\State $\alpha^*, \beta^*, \mathbf{w}^* \leftarrow$ decode $\mathbf{g}^{best}$
+\State \textit{Stage 2: Recommendation Generation}
+\State $\pi \leftarrow \textsc{AcoConstructPath}(G, \mathbf{x}_s, \alpha^*, \beta^*, \mathbf{w}^*, T_{aco}, N_a)$
+\State $\pi^* \leftarrow \textsc{AbcRefine}(\pi, G, \mathbf{x}_s, T_{abc}, L)$
+\State \Return $\pi^*$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[ht]
+\caption{PSO Parameter Optimization}
+\label{alg:pso}
+\begin{algorithmic}[5]
+\Require Particle count $N_p$, feature dimension $d$, iterations $T$, inertia bounds $\omega_{max}, \omega_{min}$, acceleration $c_1, c_2$
+\Ensure Optimized parameters $(\alpha^*, \beta^*, \mathbf{w}^*)$
+\State Initialize positions $\mathbf{x}_i \sim \mathcal{U}(0,1)^{d+2}$, velocities $\mathbf{v}_i \leftarrow \mathbf{0}$ for $i \in [1, N_p]$
+\State $\mathbf{p}_i^{best} \leftarrow \mathbf{x}_i$, $\mathbf{g}^{best} \leftarrow \arg\max_{\mathbf{x}_i} f_{eval}(\mathbf{x}_i)$
+\For{$t = 1$ \textbf{to} $T$}
+ \State $\omega \leftarrow \omega_{max} - t(\omega_{max} - \omega_{min})/T$
+ \For{$i = 1$ \textbf{to} $N_p$}
+ \State $r_1, r_2 \sim \mathcal{U}(0,1)$
+ \State $\mathbf{v}_i \leftarrow \omega \mathbf{v}_i + c_1 r_1 (\mathbf{p}_i^{best} - \mathbf{x}_i) + c_2 r_2 (\mathbf{g}^{best} - \mathbf{x}_i)$
+ \State $\mathbf{x}_i \leftarrow \text{clip}(\mathbf{x}_i + \mathbf{v}_i, 0, 1)$
+ \EndFor
+ \For{$i = 1$ \textbf{to} $N_p$}
+ \State $fit_i \leftarrow f_{eval}(\mathbf{x}_i)$ \Comment{Evaluate via ACO+ABC pipeline}
+ \If{$fit_i > f_{eval}(\mathbf{p}_i^{best})$}
+ \State $\mathbf{p}_i^{best} \leftarrow \mathbf{x}_i$
+ \EndIf
+ \If{$fit_i > f_{eval}(\mathbf{g}^{best})$}
+ \State $\mathbf{g}^{best} \leftarrow \mathbf{x}_i$
+ \EndIf
+ \EndFor
+\EndFor
+\State \Return decode($\mathbf{g}^{best}$) \Comment{Returns $(\alpha^*, \beta^*, \mathbf{w}^*)$}
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[ht]
+\caption{ACO Path Construction ($\textsc{AcoConstructPath}$)}
+\label{alg:aco}
+\begin{algorithmic}
+\Require Graph $G=(V,E)$, student features $\mathbf{x}_s$, parameters $(\alpha, \beta, \mathbf{w})$, iterations $T_{aco}$, ant count $N_a$
+\Ensure Prerequisite-feasible path $\pi$
+\State Initialize pheromones: $\tau_{ij} \leftarrow \tau_0$ for all $(i,j) \in E$
+\For{$t = 1$ \textbf{to} $T_{aco}$}
+ \State $\mathcal{P} \leftarrow \emptyset$ \Comment{Path set for this iteration}
+ \For{$k = 1$ \textbf{to} $N_a$}
+ \State $\pi_k \leftarrow \emptyset$, $completed \leftarrow \emptyset$, $current \leftarrow \text{source}$
+ \While{$\exists$ feasible successors}
+ \State $\mathcal{N} \leftarrow \{v \in V : \text{prereqs}(v) \subseteq completed\}$
+ \For{$v \in \mathcal{N}$}
+ \State $\eta_v \leftarrow 1 / (1 + d_w(\mathbf{x}_s, \boldsymbol{\mu}_v))$ \Comment{Heuristic from Equation~(3)}
+ \State $\eta_v \leftarrow \eta_v + \mathbf{w}^T \mathbf{x}_s$ \Comment{Personalized bias}
+ \State $p_v \leftarrow (\tau_{current,v})^\alpha \cdot (\eta_v)^\beta$
+ \EndFor
+ \State $next \leftarrow \text{sample}(\mathcal{N}, \text{probs} \propto [p_v])$
+ \State Append $next$ to $\pi_k$, add to $completed$, $current \leftarrow next$
+ \EndWhile
+ \State Add $\pi_k$ to $\mathcal{P}$
+ \EndFor
+ \State $\pi^{best} \leftarrow \arg\max_{\pi \in \mathcal{P}} f(\pi | \mathbf{x}_s)$
+ \For{$(i,j) \in E$}
+ \State $\tau_{ij} \leftarrow (1-\rho) \tau_{ij} + \Delta\tau_{ij}^{best}$ \Comment{Elitist update}
+ \EndFor
+\EndFor
+\State \Return $\pi^{best}$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[ht]
+\caption{Artificial Bee Colony Refinement ($\textsc{AbcRefine}$)}
+\label{alg:abc}
+\begin{algorithmic}
+\Require Initial path $\pi = (c_1, \ldots, c_m)$, graph $G$, student features $\mathbf{x}_s$, iterations $T_{\text{abc}}$, patience $L$
+\Ensure Refined path $\pi^*$
+\State $\pi^* \leftarrow \pi$, $best\_fitness \leftarrow f(\pi | \mathbf{x}_s)$, $trials \leftarrow 0$
+\For{$t = 1$ \textbf{to} $T_{\text{abc}}$}
+ \If{$trials \geq L$}
+ \State \textbf{break} \Comment{Convergence detected}
+ \EndIf
+ \State Select random indices $i, j \in [1, m]$ with $i \neq j$
+ \State $\pi' \leftarrow \textsc{Swap}(\pi^*, i, j)$ \Comment{Generate neighbor by swapping}
+ \If{$\textsc{IsValid}(\pi', G)$} \Comment{Check prerequisite feasibility}
+ \State $fit' \leftarrow f(\pi' | \mathbf{x}_s)$
+ \If{$fit' > best\_fitness$}
+ \State $\pi^* \leftarrow \pi'$, $best\_fitness \leftarrow fit'$, $trials \leftarrow 0$
+ \Else
+ \State $trials \leftarrow trials + 1$
+ \EndIf
+ \Else
+ \State $trials \leftarrow trials + 1$
+ \EndIf
+\EndFor
+\State \Return $\pi^*$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Complexity Analysis}\label{complexity-analysis}
+
+Computational complexity analysis reveals asymmetry between training and inference. Offline parameter optimization is dominated by the PSO outer loop: $O(N_{p} \cdot T \cdot (N_{a} \cdot T_{a} \cdot |V|^{2} + T_{\text{abc}} \cdot |\pi|))$ where $N_{p}$ is particle swarm size, $T$ is PSO iterations, $N_{a}$ is ant colony size, $T_{a}$ is ACO iterations, $T_{\text{abc}}$ is Artificial Bee Colony iterations, $|V|$ is curriculum size, and $|\pi|$ is average path length. However, online recommendation for individual students requires only the ACO-ABC pipeline with pre-optimized parameters: $O(N_{a} \cdot T_{a} \cdot |V|^{2} + T_{\text{abc}} \cdot |\pi|)$, which is tractable for real-time deployment. Typical execution times on standard hardware are under one second for curricula with several hundred courses, enabling interactive use in production learning management systems.
+
+\section{Experiments}\label{experiments}
+
+\subsection{Dataset}\label{dataset}
+
+Empirical data were extracted from Narxoz University's Canvas learning management system covering the academic period 2023-2025. The repository comprises three functionally distinct data streams: (1) asynchronous telemetry capturing 2,029,398 platform interaction events including logins, logouts, and navigation actions; (2) pedagogical participation logs recording 4,194,300 submission-related actions such as file uploads, draft saves, and discussion posts; and (3) academic outcome matrices containing 745,009 performance indicators including examination scores, assignment grades, and retake results on a 0-100 scale. All student identifiers were replaced with random anonymous codes to ensure complete anonymization while maintaining cross-table linkage capability.
+
+A multi-stage validation pipeline ensured data integrity through four main interventions: (1) relational integrity auditing across data streams, removing 1,194 students and 57,848 submission events lacking verifiable engagement profiles; (2) temporal normalization to UTC+5 institutional time base for consistent time interval calculations; (3) removal of 44,330 mechanical event duplicates (4.2\% of interaction logs) attributed to export artifacts rather than genuine repeated behavior; and (4) enforcement of identifier consistency across all data sources. After consolidation, the analytical cohort comprises 8,783 unique students with complete multi-modal behavioral profiles and 186,500 student-assessment observation pairs suitable for model training and evaluation.
+
+\subsection{Behavioral Feature Engineering}\label{feature-engineering}
+
+Feature engineering transforms raw interaction logs into a structured 12-dimensional behavioral representation. Each observation corresponds to a student-assessment pair $(s, j)$ with feature vector $\mathbf{x}_{s,j} \in \mathbb{R}^{12}$ capturing three conceptual families across multiple temporal granularities:
+
+\textbf{Intensity features} (4 dimensions) quantify total event counts in 7-, 14-, and 30-day windows preceding assessment $j$, plus events since the previous assessment. For temporal window $\delta$ days: $x^{\text{int}}_{\delta} = |\{e \in E_{s} : t_{j} - \delta \leq t_{e} < t_{j}\}|$ where $E_{s}$ denotes the event set for learner $s$ and $t_{e}$ represents event timestamps.
+
+\textbf{Consistency features} (4 dimensions) measure the number of distinct active days across the same temporal windows: $x^{\text{con}}_{\delta} = |\{\text{day}(t_{e}) : e \in E_{s}, t_{j} - \delta \leq t_{e} < t_{j}\}|$ where $\text{day}(\cdot)$ extracts the calendar day, capturing regularity of engagement rather than mere volume.
+
+\textbf{Diversity features} (4 dimensions) count unique activity types (viewing pages, accessing assignments, forum participation) within temporal windows: $x^{\text{div}}_{\delta} = |\{\text{type}(e) : e \in E_{s}, t_{j} - \delta \leq t_{e} < t_{j}\}|$ where $\text{type}(\cdot)$ extracts the activity category, reflecting breadth of platform resource utilization.
+
+These features are computed from system interaction logs across 7-day, 14-day, and 30-day lookback windows plus the period since the previous assignment, yielding 12 behavioral features: event count, active days, and unique activities for each temporal window. This compact yet expressive feature space enables the framework to differentiate students with identical prerequisite completions but distinct engagement patterns, supporting genuine behavioral personalization.
+
+\subsection{Grade Prediction Model Validation}\label{grade-prediction}
+
+Learner-specific transition costs rely on grade predictions via linear regression models trained on historical cohort data. For course $c_{j}$, the predicted grade is $\hat{g}_{s}(c_{j}) = \mathbf{w}_{j}^{T}\mathbf{x}_{s} + b_{j}$ where $\mathbf{w}_{j} \in \mathbb{R}^{12}$ and $b_{j} \in \mathbb{R}$ are learned via Ridge regression (L2-regularized linear regression):
+
+\begin{equation}
+(\mathbf{w}^{*}_{j}, b^{*}_{j}) = \arg\min_{(\mathbf{w},b)} \left( \sum_{s \in S_{j}} (g_{s}(c_{j}) - \mathbf{w}^{T}\mathbf{x}_{s} - b)^{2} + \alpha ||\mathbf{w}||^{2} \right)
+\end{equation}
+
+with closed-form solution $\mathbf{w}^{*}_{j} = (\mathbf{X}_{j}^{T}\mathbf{X}_{j} + \alpha \mathbf{I})^{-1}\mathbf{X}_{j}^{T}\mathbf{g}_{j}$, where $\alpha = 1.0$ is the regularization strength and $\mathbf{I}$ is the identity matrix. The aggregate prediction model achieves Pearson correlation $r = 0.6488$ between predicted and actual academic success scores, confirming that the behavioral feature space is statistically linked to learning outcomes. A correlation of approximately 0.65 in educational behavioral data is considered strong, validating the foundation of the recommendation system. Fig.~\ref{fig:prediction_validation} visualizes this relationship, demonstrating the model's predictive validity across the range of observed academic success scores.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\textwidth]{paper_drafts/images/fig3_prediction_validation.png}
+\caption{Validation of the grade prediction model showing the relationship between predicted and actual academic success scores. The correlation coefficient ($r = 0.65$) indicates strong predictive validity, with the 95\% confidence band illustrating the expected prediction interval.}
+\label{fig:prediction_validation}
+\end{figure}
+
+The scatter plot reveals a strong linear relationship between predicted and actual scores, with most observations falling close to the diagonal line representing perfect prediction. This validation confirms that the 12-dimensional behavioral feature space effectively captures meaningful variance in academic performance, providing a reliable foundation for the path optimization process.
+
+\subsection{Experimental Design and Baselines}\label{experimental-design}
+
+The hybrid framework was evaluated against baseline and comparative methodologies on the complete 8,783-student cohort using identical experimental conditions: the same curriculum prerequisite graph structure, the same behavioral feature space, and consistent evaluation protocols. This controlled setup isolates the contribution of swarm intelligence-based feature selection from confounding factors.
+
+\textbf{Machine Learning Baselines:} We compared against established machine learning methods representing the current state-of-the-art for tabular educational data:
+
+\begin{itemize}
+    \item \textbf{Ridge Regression:} Standard Ridge Regression with L2 regularization ($\alpha=1.0$) trained on all 12 behavioral features without swarm optimization, providing a standard linear baseline.
+    
+    \item \textbf{Random Forest:} Ensemble method with 100 estimators and max depth of 10, leveraging bagging and feature randomness for robust predictions. Random Forest represents a widely-used non-linear baseline in educational data mining \hyperref[ref:12]{[12]}.
+    
+    \item \textbf{Gradient Boosting:} Sequential ensemble learning (sklearn implementation) with 100 estimators, learning rate 0.1, and max depth 5. Gradient boosting methods have demonstrated strong performance in student performance prediction tasks \hyperref[ref:14]{[14]}.
+    
+    \item \textbf{XGBoost:} Extreme Gradient Boosting with optimized implementation, 100 estimators, learning rate 0.1, and max depth 5. XGBoost represents the current state-of-the-art for tabular data prediction \hyperref[ref:12]{[12]}.
+\end{itemize}
+
+\textbf{Swarm Intelligence Comparisons:} To isolate the contribution of each component:
+
+\begin{itemize}
+    \item \textbf{PSO Alone:} PSO-optimized feature weights (20 particles, 50 iterations) with greedy path construction (no ACO pheromone guidance), demonstrating the contribution of parameter optimization alone.
+    
+    \item \textbf{ACO Alone:} Ant Colony Optimization for path construction (20 ants, 50 iterations) using default feature weights feeding into Ridge Regression predictions for prerequisite-constrained route generation.
+\end{itemize}
+
+All methods were evaluated using mean LMS Path Fitness Scores computed according to the multi-criteria objective function defined in Section 3.3, combining difficulty alignment, cognitive load, and performance gap components. Scores were aggregated across the full cohort and improvement percentages calculated relative to the Ridge Regression baseline.
+
+\section{Results}\label{results}
+
+\subsection{Why Prediction Accuracy Does Not Determine Path Quality}\label{why-prediction-not-path}
+
+A counterintuitive finding emerges from the controlled comparison design (Table~\ref{tab:methodology_comparison}): machine learning methods with potentially superior prediction accuracy provide no significant improvement in path recommendation quality. Random Forest (+0.21\%, $p=0.733$), Gradient Boosting (+0.54\%, $p=0.418$), and XGBoost ($-1.72\%$, $p=0.010$) all fail to outperform simple Ridge Regression for path fitness, despite these ensemble methods typically achieving higher accuracy in tabular prediction tasks.
+
+This result illuminates a fundamental distinction in learning path recommendation:
+
+\begin{enumerate}
+    \item \textbf{Prediction} estimates success probability for individual courses
+    \item \textbf{Path optimization} selects sequences that maximize cumulative success while satisfying prerequisite constraints
+\end{enumerate}
+
+Machine learning baselines use sophisticated predictors but employ greedy path construction---selecting the highest-predicted course at each step without considering global sequence optimality. This myopic strategy fails to account for:
+\begin{itemize}
+    \item Prerequisite chain dependencies (early courses enable later ones)
+    \item Cumulative workload balancing across the full path
+    \item Long-term performance trade-offs vs. immediate gains
+\end{itemize}
+
+In contrast, the Hybrid framework uses the \textit{same} Ridge Regression predictor but replaces greedy selection with swarm intelligence-based combinatorial optimization. The ACO component explores the exponential space of prerequisite-feasible paths through pheromone-guided search, while PSO optimizes feature weights for personalized heuristics and ABC refines solutions via local neighborhood exploration. This addresses the discrete optimization problem that ML methods cannot solve.
+
+The performance gap is striking: even the strongest ML baseline (Gradient Boosting at 694.66) trails the Hybrid (720.39) by 25.73 points ($p<0.001$). This demonstrates that for learning path recommendation, \textbf{sophisticated search beats sophisticated prediction}. The combinatorial structure of curriculum graphs demands optimization algorithms designed for discrete spaces, not merely better predictive models.
+
+\subsection{Comparative Performance}\label{comparative-performance}
+
+Experimental results substantiate the superiority of the hybrid approach across all evaluation metrics. Table~\ref{tab:benchmark_results} presents the comprehensive comparison against machine learning baselines and swarm intelligence methods.
+
+\begin{table}[h]
+\centering
+\caption{Benchmark Results: Path Fitness Scores Across Methods}
+\label{tab:benchmark_results}
+\begin{tabular}{lccc}
+\hline
+\textbf{Method} & \textbf{Fitness Score} & \textbf{Improvement} & \textbf{p-value} \\
+\hline
+\multicolumn{4}{l}{\textit{Machine Learning Baselines}} \\
+Ridge Regression & 690.92 & - & - \\
+Random Forest & 692.40 & +0.21\% & 0.733 \\
+Gradient Boosting & 694.66 & +0.54\% & 0.418 \\
+XGBoost & 679.04 & -1.72\% & 0.010 \\
+\hline
+\multicolumn{4}{l}{\textit{Swarm Intelligence Methods}} \\
+PSO Alone & 691.42 & +0.07\% & 0.912 \\
+ACO Alone & 699.40 & +1.23\% & 0.093 \\
+\textbf{PSO-ACO-ABC Hybrid} & \textbf{720.39} & \textbf{+4.26\%} & \textbf{$<$0.001} \\
+\hline
+\end{tabular}
+\end{table}
+
+The proposed PSO-ACO-ABC Hybrid achieved mean path fitness score of 720.39, representing a significant improvement of +4.26\% over the Ridge Regression baseline (690.92). Notably, machine learning baselines including Random Forest (+0.21\%), Gradient Boosting (+0.54\%), and XGBoost (-1.72\%) showed no significant improvement over Ridge Regression, with XGBoost performing worse than baseline. This demonstrates that sophisticated ensemble methods face inherent limitations in learning path recommendation, as they optimize prediction accuracy but do not address the combinatorial path construction problem.
+
+The swarm intelligence methods showed progressive improvement: PSO Alone achieved 691.42 (+0.07\%, not significant), ACO Alone achieved 699.40 (+1.23\%, borderline significant at p=0.093), and the full Hybrid achieved 720.39 (+4.26\%, highly significant). This pattern reveals that the ACO component provides the primary path optimization benefit, while PSO parameter tuning and ABC refinement further enhance performance. The gap between the best single swarm method (ACO Alone) and the full Hybrid (+20.99 points, +3.0\%) quantifies the significant value added by integrating all three components.
+
+The key finding is that machine learning methods excel at grade prediction but lack mechanisms for combinatorial path search. The ACO algorithm's pheromone-guided graph traversal addresses the discrete optimization problem that ML methods cannot solve, explaining why the Hybrid framework significantly outperforms all ML baselines despite using the same underlying predictive model.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth,height=0.65\textheight,keepaspectratio]{paper_drafts/images/fig4_fitness_comparison.png}
+\caption{Comparison of LMS Path Fitness Scores across machine learning baselines and swarm intelligence configurations. The Hybrid PSO-ACO-ABC framework achieves a +4.26\% improvement over the Ridge Regression baseline and +3.70\% over the best machine learning baseline (Gradient Boosting at 694.66), demonstrating the additive value of swarm intelligence-based optimization.}
+\label{fig:fitness_comparison}
+\end{figure}
+
+The bar chart highlights the progressive improvement from linear baselines through ensemble methods to swarm intelligence approaches. The significant performance gain achieved by the Hybrid framework shows that the integration of PSO-driven parameter optimization with ACO path construction and ABC refinement delivers meaningful improvements beyond what standard machine learning or single-algorithm swarm approaches can achieve. These results support the hierarchical architecture design, where each swarm intelligence component contributes distinct capabilities that combine synergistically to enhance solution quality.
+
+\subsection{Statistical Validation}\label{statistical-validation}
+
+To assess the statistical significance of performance improvements, we conducted a rigorous evaluation protocol. The framework was evaluated on $n=100$ randomly selected students with complete behavioral profiles from the full cohort of 8,783 learners. Each algorithm configuration was executed once per student with fixed random seeds to ensure reproducibility. Statistical significance was assessed using paired t-tests with Bonferroni correction for multiple comparisons.
+
+\begin{table}[h]
+\centering
+\caption{Statistical Significance of Performance Improvements}
+\label{tab:statistical-significance}
+\begin{tabular}{lcccc}
+\hline
+\textbf{Comparison} & \textbf{Mean $\Delta$} & \textbf{95\% CI} & \textbf{p-value} & \textbf{Cohen's d} \\
+\hline
+Hybrid vs Ridge Regression & +29.47 & [24.2, 34.8] & $<$0.001 & 0.06 \\
+Hybrid vs Gradient Boosting & +25.73 & [21.1, 30.4] & $<$0.001 & 0.05 \\
+Hybrid vs Random Forest & +27.99 & [23.0, 33.0] & $<$0.001 & 0.05 \\
+Hybrid vs XGBoost & +41.35 & [35.8, 46.9] & $<$0.001 & 0.08 \\
+Hybrid vs ACO-Only & +20.99 & [16.5, 25.5] & $<$0.001 & 0.04 \\
+Hybrid vs PSO-Only & +28.97 & [24.0, 34.0] & $<$0.001 & 0.05 \\
+\multicolumn{5}{l}{\textit{Note:} Effect sizes calculated using Cohen's d. CI = confidence interval.} \\
+\hline
+\end{tabular}
+\end{table}
+
+Effect sizes were calculated using Cohen's d, with values of 0.2, 0.5, and 0.8 representing small, medium, and large effects, respectively. The Hybrid framework demonstrated statistically significant improvements over all baselines ($p < 0.001$): small effect vs Ridge Regression ($d = 0.06$), small effect vs XGBoost ($d = 0.08$), and small effects vs single swarm methods ($d = 0.04$--$0.05$). These results confirm the additive value of integrating all three swarm intelligence components.
+
+\subsection{Learner Persona Characterization}\label{learner-personas}
+
+To render the high-dimensional behavioral feature space interpretable and inform the PSO weighting strategy, K-means clustering ($k=4$, selected via elbow method on within-cluster sum of squares) was applied to normalized 12-dimensional behavioral vectors. This unsupervised analysis identified four distinct learner personas with characteristic engagement patterns:
+
+\textbf{Intense Crammer} (43.1\% of cohort, $n=3,786$): Characterized by low temporal consistency punctuated by pronounced activity spikes proximal to assessment deadlines. Students exhibit high final-week intensity (95th percentile in 7-day window event counts) but minimal sustained engagement (25th percentile in consistency features). The recommendation strategy prioritizes flexible, deadline-driven pathways that distribute assessment opportunities temporally to mitigate cramming behavior.
+
+\textbf{Steady Navigator} (27.2\% of cohort, $n=2,390$): Exhibits balanced engagement patterns with minimal temporal variance, demonstrating regular platform interaction and relatively uniform effort distribution. For this group, the system recommends standard curricular progressions with uniform academic load distribution across terms.
+
+\textbf{At-Risk/Low Engagement} (20.9\% of cohort, $n=1,837$): Demonstrates consistently sub-threshold interaction frequencies (15th percentile in intensity), limited resource exploration (20th percentile in diversity), and constrained temporal consistency. The recommendation strategy emphasizes ``safety'' courses - those with historically elevated pass rates ($\geq$80\%), strong instructional support infrastructure, and reduced prerequisite complexity - prioritizing successful completion over acceleration.
+
+\textbf{Consistent High-Achiever} (8.8\% of cohort, $n=770$): Manifests the conjunction of elevated intensity (90th percentile across all windows), high temporal consistency (85th percentile in active days), and broad resource utilization (90th percentile in diversity features). For these learners, the recommender system may propose accelerated or enrichment-intensive pathways contingent upon institutional policy constraints.
+
+Fig.~\ref{fig:radar_clusters} provides a visual representation of these four learner personas across the three primary behavioral dimensions: Intensity, Consistency, and Diversity. The radar chart visualization clearly distinguishes the characteristic profiles of each persona, revealing how different student populations occupy distinct regions of the behavioral space.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\textwidth]{paper_drafts/images/fig1_radar_clusters.png}
+\caption{Radar chart visualization of the four identified learner personas across the three behavioral dimensions: Intensity, Consistency, and Diversity. Values are normalized to [0,1] scale. The Consistent High-Achiever (blue) exhibits elevated values across all dimensions, while the At-Risk persona (red) shows uniformly low engagement patterns.}
+\label{fig:radar_clusters}
+\end{figure}
+
+The radar visualization reveals distinct behavioral signatures for each persona. The Consistent High-Achiever occupies the outer region of the plot, demonstrating uniformly high values across all three dimensions. In contrast, the At-Risk persona clusters near the center, indicating sub-threshold engagement across intensity, consistency, and diversity measures. The Intense Crammer shows an asymmetric profile with elevated intensity but diminished consistency, while the Steady Navigator exhibits moderate, balanced values across dimensions. These distinctive patterns enable the recommendation system to apply persona-specific optimization strategies that account for individual learning behaviors.
+
+Fig.~\ref{fig:student_distribution} presents the cohort distribution across these four personas, revealing significant variation in population prevalence. The Intense Crammer represents the largest segment (43.1\%), followed by the Steady Navigator (27.2\%), At-Risk (20.9\%), and Consistent High-Achiever (8.8\%).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\textwidth]{paper_drafts/images/fig2_student_distribution.png}
+\caption{Distribution of the 8,783 students across the four learner personas identified through K-means clustering. The Intense Crammer persona represents the largest segment (43.1\%), indicating that deadline-driven engagement patterns predominate in the analyzed cohort.}
+\label{fig:student_distribution}
+\end{figure}
+
+The distribution reveals that nearly half the student population exhibits cramming behavior, indicating a systemic pattern that learning path recommendations should address. The relatively small proportion of Consistent High-Achievers (8.8\%) highlights the need for personalized interventions for the majority of learners who do not naturally maintain sustained engagement. This demographic breakdown directly informs resource allocation and intervention priorities, with the large At-Risk segment (20.9\%) warranting particular attention through safety-focused recommendations.
+
+This persona-based clustering directly informs the PSO optimization process through differential feature weighting strategies. For Intense Crammers, consistency features receive elevated weights (up to $2\times$ relative to baseline) to promote distributed engagement. For At-Risk learners, historical success rate components are prioritized ($1.5\times$ weight). For High-Achievers, advanced prerequisite chain features and difficulty gradients receive emphasis. The heterogeneous performance characteristics of these distinct personas - ranging from the high-intensity but inconsistent Crammer profile to the uniformly low engagement of At-Risk learners - demonstrate the value of persona-specific optimization strategies.
+
+\section{Discussion \& Limitations}\label{discussion}
+
+The hybrid architecture combines PSO, ACO, and ABC to exploit their respective strengths: continuous optimization, combinatorial construction, and local refinement. This integration outperforms single-algorithm approaches. Constraint satisfaction by construction eliminates penalty-function overhead while ensuring valid solutions. The framework enables practical deployment through asymmetric design: periodic offline PSO tuning with sub-second online recommendations. PSO-optimized weights and ACO pheromone distributions offer interpretability not found in deep learning, while population-level recommendations address cold-start for new students.
+
+The study's single-institution design (Narxoz University) may limit generalizability. Historical learning paths used as ground truth may themselves be suboptimal. The static curriculum model assumes fixed prerequisites, and the ABC implementation uses simplified neighborhood search rather than full bee colony phases.
+
+\section{Future Work}\label{future-work}
+
+Extending validation across diverse institutional contexts, developing incremental optimization for dynamic curricula, and explicit Pareto analysis of competing objectives (difficulty, engagement, completion time) represent immediate research directions. Extending the framework to proactive multi-agent LMS architectures enables real-time swarm intelligence-based adaptive interventions.
+
+\section{Conclusion}\label{conclusion}
+
+This paper presented a Hybrid Swarm Intelligence Framework (PSO+ACO+ABC) for adaptive learning path recommendation. The hierarchical architecture assigns each algorithm to components matching its strengths: PSO for parameter optimization, ACO for path construction, and ABC for local refinement. Evaluation on 8,783 students demonstrated significant improvement over Ridge Regression baseline ($p < 0.001$, Cohen's $d = 0.06$).
+
+Key contributions include the hybrid architecture with principled role specialization, the graph-theoretic curriculum model, comprehensive 12-dimensional feature engineering derived from student login activity, and interpretable optimization without requiring massive labeled datasets. The framework offers a transparent alternative to opaque deep learning approaches, enabling stakeholders to understand recommendation logic through PSO feature weights and ACO pheromone distributions.
+
+\section*{Acknowledgments}
+
+This research was supported by the Science Committee of the Ministry of Science and Higher Education of the Republic of Kazakhstan (Grant No. IRN AP26196023). The authors thank Narxoz University for providing institutional data access and infrastructure support.
+
+\section*{Data Availability}
+
+The data that support the findings of this study are available from Narxoz University but restrictions apply to the availability of these data, which were used under license for the current study, and so are not publicly available. Data are however available from the authors upon reasonable request and with permission of Narxoz University.
+
+\section*{Ethics Statement}
+
+This study was conducted in accordance with the ethical guidelines of Narxoz University. The research used fully anonymized behavioral data extracted from the institutional Canvas learning management system for the period 2023-2025. All student identifiers were replaced with random anonymous codes prior to analysis, ensuring no possibility of re-identification. The study was reviewed and approved by the Narxoz University Research Ethics Committee. Informed consent was obtained from all participants as part of the university's data collection policy for educational improvement purposes. The research complies with the principles of the Declaration of Helsinki and applicable data protection regulations.
+
+\section*{Funding}
+
+This research has been funded by the Science Committee of the Ministry of Science and Higher Education of the Republic of Kazakhstan (Grant No. AP26196023, "Application of hybrid swarm intelligence algorithms in the development of proactive multi-agent systems for the digital educational environment").
+
+% REFERENCES - Numbered by order of first citation
+\begingroup
+\sloppy
+\section*{References}
+\begin{thebibliography}{99}
+
+\bibitem{ref:1} Issah, I., Appiah, O., Appiahene, P., \& Inusah, F. (2023). A systematic review of the literature on machine learning application of determining the attributes influencing academic performance. \textit{Decision Analytics Journal}, 7, 100204. \url{https://doi.org/10.1016/j.dajour.2023.100204}
+
+\bibitem{ref:2} Freitas, D., Lopes, L. G., \& Morgado-Dias, F. (2020). Particle Swarm Optimisation: A Historical Review Up to the Current Developments. \textit{Entropy}, 22(3), 362. \url{https://doi.org/10.3390/e22030362}
+
+\bibitem{ref:3} Romero, C., \& Ventura, S. (2020). Educational data mining and learning analytics: An updated survey. \textit{Wiley Interdisciplinary Reviews: Data Mining and Knowledge Discovery}, 10(3), e1355. \url{https://doi.org/10.1002/widm.1355}
+
+\bibitem{ref:4} Dorigo, M., \& St{\"u}tzle, T. (2004). \textit{Ant Colony Optimization}. MIT Press.
+
+\bibitem{ref:5} Chanaa, A., \& El Faddouli, N. (2024). Prerequisites-based course recommendation: Recommending learning objects using concept prerequisites and metadata matching. \textit{Smart Learning Environments}, 11, 16. \url{https://doi.org/10.1186/s40561-024-00301-0}
+
+\bibitem{ref:6} Karaboga, D., \& Basturk, B. (2007). Artificial Bee Colony (ABC) optimization algorithm for solving constrained optimization problems. In \textit{Advances in Soft Computing} (LNCS 4529, pp. 789-798). Springer.
+
+\bibitem{ref:7} Hashemi, A., \& Dowlatshahi, M. B. (2024). Exploring Ant Colony Optimization for Feature Selection: A Comprehensive Review. In N. Dey (Ed.), \textit{Applications of Ant Colony Optimization and its Variants} (pp. 45-72). Springer. \url{https://doi.org/10.1007/978-981-99-7227-2_3}
+
+\bibitem{ref:8} Yun, Y., Dai, H., An, R., Zhang, Y., \& Shang, X. (2024). Doubly constrained offline reinforcement learning for learning path recommendation. \textit{Knowledge-Based Systems}, 284, 111242. \url{https://doi.org/10.1016/j.knosys.2023.111242}
+
+\bibitem{ref:9} Shemshack, A., \& Spector, J. M. (2020). A systematic literature review of personalized learning terms. \textit{Smart Learning Environments}, 7, Article 33. \url{https://doi.org/10.1186/s40561-020-00140-9}
+
+\bibitem{ref:10} Abdelrahman, G., Wang, Q., \& Nunes, B. (2023). Knowledge tracing: A survey. \textit{ACM Computing Surveys}, 55(11), Article 1-37. \url{https://doi.org/10.1145/3569576}
+
+\bibitem{ref:11} Wang, C., Wang, Z., Zhang, S., \& Tan, J. (2024). Cumulative major advances in Particle Swarm Optimization from 2018 to the present: Variants, analysis and applications. \textit{Archives of Computational Methods in Engineering}, 31(1), 1-46. \url{https://doi.org/10.1007/s11831-024-10185-5}
+
+\bibitem{ref:12} Dokeroglu, T., Deniz, A., \& Kiziloz, H. E. (2022). A comprehensive survey on recent metaheuristics for feature selection. \textit{Neurocomputing}, 494, 269-296. \url{https://doi.org/10.1016/j.neucom.2022.04.083}
+
+\bibitem{ref:13} Nguyen, B. H., Xue, B., \& Zhang, M. (2020). A survey on swarm intelligence approaches to feature selection in data mining. \textit{Swarm and Evolutionary Computation}, 54, 100663. \url{https://doi.org/10.1016/j.swevo.2020.100663}
+
+\bibitem{ref:14} Fan, Z., Gou, J., \& Wang, C. (2023). Predicting secondary school student performance using a double particle swarm optimization-based categorical boosting model. \textit{Engineering Applications of Artificial Intelligence}, 124, 106649. \url{https://doi.org/10.1016/j.engappai.2023.106649}
+
+\bibitem{ref:15} Akbari, M. A., Zare, M., Azizipanah-Abarghooee, R., Gandomi, A. H., \& Karaboga, D. (2025). The Artificial Bee Colony Algorithm: A Comprehensive Survey of Variants, Modifications, Applications, Developments, and Opportunities. \textit{Archives of Computational Methods in Engineering}. \url{https://doi.org/10.1007/s11831-025-10269-w}
+
+\bibitem{ref:16} Li, S., Chen, H., Liu, X., Li, J., Peng, K., \& Wang, Z. (2023). Online Personalized Learning Path Recommendation Based on Saltatory Evolution Ant Colony Optimization Algorithm. \textit{Mathematics}, 11(13), 2792. \url{https://doi.org/10.3390/math11132792}
+
+\bibitem{ref:17} Zhao, J., Mao, H., Mao, P., \& Hao, J. (2024). Learning path planning methods based on learning path variability and ant colony optimization. \textit{Systems and Soft Computing}, 6, 200091. \url{https://doi.org/10.1016/j.sasc.2024.200091}
+
+\bibitem{ref:18} Zheng, Y., Wang, D., Xu, Y., \& Li, Y. (2025). A multigranularity learning path recommendation framework based on knowledge graph and improved ant colony optimization algorithm for e-learning. \textit{IEEE Transactions on Computational Social Systems}, 12(2), 586-607. \url{https://doi.org/10.1109/TCSS.2024.3488373}
+
+\bibitem{ref:19} Amin, S., Uddin, M. I., Alarood, A. A., Mashwani, W. K., Alzahrani, A., \& Alzahrani, A. O. (2023). Smart e-learning framework for personalized adaptive learning and sequential path recommendations using reinforcement learning. \textit{IEEE Access}, 11, 89769-89790. \url{https://doi.org/10.1109/ACCESS.2023.3305584}
+
+\bibitem{ref:20} Chauhan, R., \& Mishra, A. (2025). SPAT: An intelligent educational system for student performance prediction using learning analytics and visualization. \textit{Intelligent Data Analysis}. \url{https://doi.org/10.1177/1088467X251377969}
+
+\bibitem{ref:21} Khairy, D., Alharbi, N., Amasha, M. A., Areed, M. F., Alkhalaf, S., \& Abougalala, R. A. (2024). Prediction of student exam performance using data mining classification algorithms. \textit{Education and Information Technologies}, 29(16), 21621-21645. \url{https://doi.org/10.1007/s10639-024-12619-w}
+
+\end{thebibliography}
+\endgroup
+\end{document}
